@@ -64,6 +64,7 @@ Every command is `{"seq": n+1, ...}` written to the command key after reading th
 | `pr, prt` | Packed rain grid (base64, 2 bits per cell) and its time |
 | `ut, sy, ld` | Unix time and whole-hour UTC offsets for Sydney and London |
 | `soundlab: 1` | Plays the eight sound set-ups with TRY 1 to TRY 8 on screen |
+| `sndtest: 1` | Plays three set-ups (BCLK clock, PWM clock, BCLK again) from a fresh start, TEST 1 to TEST 3 on screen |
 | `jtest: 1` | Shows live joystick X, Y and press values for 12 s |
 
 ## Conventions
@@ -76,9 +77,9 @@ Every command is `{"seq": n+1, ...}` written to the command key after reading th
 ## Known gaps
 
 - At the end of the Foundry work the board had gone offline after a program update, and the screen was blank. It needs a power cycle and a status check.
-- In-game sound is silent, although all eight sound test set-ups played. The fault is in the game sound code, not the hardware.
+- In-game sound is silent. On 23/11/2026 the same set-ups that played in the Foundry sound test were also silent, and the codec still answers on I²C (0x18). The status light isn't on the amplifier pin (`mos.led.pin` reports none). Likely physical: module seating, speaker wiring or power.
 - Storm data now refreshes only when Globe is opened from the app or you tap "Update globe storms". Foundry refreshed it every 30 minutes.
-- The globe clocks reset if the board restarts until it fetches internet time again (at boot and every 6 hours in Globe).
+- Globe clocks: confirmed on 23/11/2026 that the board fetches internet time itself at boot (readings show `ck: ntp`). `ck: app` means the app's time was used last.
 - On iPhone, a Home Screen app keeps its own storage, separate from Safari. Paste the board link inside the Home Screen app.
 
 ## QA note
@@ -92,7 +93,6 @@ Checked:
 - Board program parses as Python, no bare `except:`, and the repo has no keys or board links in it.
 
 Not checked:
-- Nothing has run against the real board or Statevec yet. This workspace couldn't reach them during the build.
-- Whether Statevec and NASA GIBS accept calls straight from a browser page (cross-origin). The mOS showcase page does this with Statevec, so it's expected to work.
-- `ntptime` on mOS. If it's missing, the clocks fall back to the time the app sends.
-- The app on an actual iPhone.
+- Storm refresh from the iPhone app (rain on the globe) not yet confirmed on the screen.
+
+Checked later, 23/11/2026: board running the migrated program and posting readings; iPhone app connects and starts games from GitHub Pages; board clock from internet time.

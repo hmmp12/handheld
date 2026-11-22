@@ -242,9 +242,9 @@ def post_reading(extra=None):
  global n, last
  n += 1
  if extra:
-  mos.post(n=n, presses=presses, temp=esp32.mcu_temperature(), rssi=mos.wlan.status('rssi'), act=act, hw=hwmsg, fx=SET['fx'], fy=SET['fy'], sw=SET['sw'], sd=SET['sd'], js=SET['js'], **extra)
+  mos.post(n=n, presses=presses, temp=esp32.mcu_temperature(), rssi=mos.wlan.status('rssi'), act=act, hw=hwmsg, fx=SET['fx'], fy=SET['fy'], sw=SET['sw'], sd=SET['sd'], js=SET['js'], ck=CKS, **extra)
  else:
-  mos.post(n=n, presses=presses, temp=esp32.mcu_temperature(), rssi=mos.wlan.status('rssi'), act=act, hw=hwmsg, fx=SET['fx'], fy=SET['fy'], sw=SET['sw'], sd=SET['sd'], js=SET['js'])
+  mos.post(n=n, presses=presses, temp=esp32.mcu_temperature(), rssi=mos.wlan.status('rssi'), act=act, hw=hwmsg, fx=SET['fx'], fy=SET['fy'], sw=SET['sw'], sd=SET['sd'], js=SET['js'], ck=CKS)
  last = time.ticks_ms()
 swpin = VPin()
 hold0 = 0
@@ -282,6 +282,7 @@ BREQ = 0
 PRT = ''
 UT = None
 NTPT = 0
+CKS = ''
 
 
 def _days(y, m, d):
@@ -295,7 +296,7 @@ def _days(y, m, d):
 def ntp_clock():
  # Board keeps its own time for the globe clocks: internet time plus Sydney
  # (AEST/AEDT) and London (GMT/BST) daylight-saving rules. The app can still send time.
- global UT, NTPT
+ global UT, NTPT, CKS
  NTPT = time.ticks_ms() or 1
  try:
   import ntptime
@@ -307,12 +308,13 @@ def ntp_clock():
   sy = 11 if (u < fs(4) * 86400 - 28800 or u >= fs(10) * 86400 - 28800) else 10
   ld = 1 if ls(3) * 86400 + 3600 <= u < ls(10) * 86400 + 3600 else 0
   UT = (u, time.ticks_ms(), sy, ld)
+  CKS = 'ntp'
  except Exception:
   pass
 
 
 def setpr(c):
- global SP, PRT, UT, BREQ
+ global SP, PRT, UT, BREQ, CKS
  import math, binascii, array
  if 'hd' in c:
   VQ['hold'] = c['hd']
@@ -328,6 +330,7 @@ def setpr(c):
    VQ['t'] = 0
  if 'ut' in c:
   UT = (int(c['ut']), time.ticks_ms(), int(c.get('sy', 11)), int(c.get('ld', 0)))
+  CKS = 'app'
  if 'pr' not in c:
   return
  d = binascii.a2b_base64(c['pr'])
@@ -385,7 +388,7 @@ def pause(s):
   return True
  return False
 def other_game(c, me):
- for g in ('snake', 'pong', 'invaders', 'breakout', 'tetris', 'asteroids', 'globe', 'globe', 'menu'):
+ for g in ('snake', 'pong', 'invaders', 'breakout', 'tetris', 'asteroids', 'globe', 'menu', 'sndtest', 'soundlab'):
   if g != me and c.get(g):
    return True
  return False
@@ -1136,6 +1139,43 @@ def sound_try(i2c, ad, mclk, bits, sdpin):
     f()
    except Exception:
     pass
+def sndtest():
+ # Replays sound-lab set-ups in a set order from a fresh start: 1 BCLK clock, 2 PWM clock on GPIO 38, 3 BCLK again.
+ global act, hwmsg, SND
+ act = 'sndtest'
+ out = []
+ tft = None
+ try:
+  if SND:
+   SND.close()
+  SND = None
+  tft = Tft()
+  tft.clear(BLACK)
+  tft.bl(1)
+  i2c = I2C(0, scl=Pin(2), sda=Pin(1), freq=100000)
+  ad = 0x18 if 0x18 in i2c.scan() else 0x19
+  for k, mc in ((1, 'bclk'), (2, 'pwm'), (3, 'bclk')):
+   tft.clear(BLACK)
+   tft.text('TEST %d' % k, 24, 124, KY, BLACK, 4)
+   try:
+    sound_try(i2c, ad, mc, 16, 12)
+    out.append('%d:%s ok' % (k, mc))
+   except Exception as e:
+    out.append('%d:%s err %s' % (k, mc, str(e)[:30]))
+   mos.sleep(0.6)
+  hwmsg = 'sndtest ' + ' '.join(out)
+ except Exception as e:
+  hwmsg = 'sndtest err ' + repr(e)[:60] + ' | ' + ' '.join(out)
+ finally:
+  if tft:
+   tft.close()
+  act = ''
+  try:
+   post_reading()
+  except Exception:
+   pass
+
+
 def soundlab():
  global act, hwmsg, SND
  if SND:
@@ -1911,6 +1951,8 @@ def handle(c):
     t_.close()
     hwmsg = 'J ' + ' '.join('%d,%d,%d' % q for q in out[::3])
     post_reading()
+   elif c.get('sndtest'):
+    sndtest()
    elif c.get('soundlab'):
     soundlab()
    elif c.get('snake'):
@@ -1951,7 +1993,7 @@ while True:
   was = b
   time.sleep_ms(8)
  n += 1
- mos.post(n=n, btn=down, presses=presses, temp=esp32.mcu_temperature(), rssi=mos.wlan.status('rssi'), act=act, hw=hwmsg, fx=SET['fx'], fy=SET['fy'], sw=SET['sw'], sd=SET['sd'], js=SET['js'])
+ mos.post(n=n, btn=down, presses=presses, temp=esp32.mcu_temperature(), rssi=mos.wlan.status('rssi'), act=act, hw=hwmsg, fx=SET['fx'], fy=SET['fy'], sw=SET['sw'], sd=SET['sd'], js=SET['js'], ck=CKS)
  last = time.ticks_ms()
  c = mos.command()
  handle(c or {'menu': 1})
