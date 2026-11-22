@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Handheld">
+<meta name="referrer" content="no-referrer">
+<title>Handheld</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* Handheld phone controller. Personal build. Static page: talks to the board's
+   Statevec store directly. The board link is kept in this browser's storage only. */
+:root{--bg:#f5f5f7;--card:#fff;--fg:#1d1d1f;--mute:#6e6e73;--line:#e3e3e8;--acc:#0a84ff;--ok:#30b350;--bad:#e5484d;--btn:#e9e9ee}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0b0d;--card:#1a1a1d;--fg:#f5f5f7;--mute:#98989f;--line:#2a2a2e;--btn:#2a2a2f}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+button,.tile,.row{touch-action:manipulation}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+main{max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 18px max(40px,env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 22px}
+h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);margin-top:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}.dot.ok{background:var(--ok)}
+.icon{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--fg);font-size:18px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--card);border:0;border-radius:20px;padding:18px;text-align:left;cursor:pointer;min-height:112px;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:transform .12s}
+.tile:active{transform:scale(.97)}
+.tile span.e{font-size:30px;line-height:1}
+.tile b{font-size:17px;font-weight:600}
+h2{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:28px 4px 10px}
+.list{background:var(--card);border-radius:18px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-top:1px solid var(--line);min-height:50px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.row:first-child{border-top:0}
+.row span:last-child{color:var(--mute)}
+button.row{cursor:pointer}
+.sw{width:50px;height:30px;border-radius:15px;background:var(--btn);position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+[aria-pressed=true] .sw{background:var(--ok)}[aria-pressed=true] .sw::after{transform:translateX(20px)}
+input[type=url]{width:100%;font:inherit;font-size:16px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+#msg{margin:16px 4px 0;font-size:14px;min-height:20px;color:var(--mute)}#msg.err{color:var(--bad)}
+.hint{color:var(--mute);font-size:13px;margin:10px 4px 0}
+footer{margin-top:30px;font-size:12px;color:var(--mute);text-align:center;opacity:.8}
+[hidden]{display:none!important}
+.back{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--acc);font-size:17px;cursor:pointer;padding:6px 0;margin-bottom:6px;min-height:44px}
+.big{width:100%;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;padding:14px;margin-top:12px;cursor:pointer;min-height:48px}
+.big.quiet{background:var(--btn);color:var(--fg)}
+.card{background:var(--card);border-radius:20px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card p{margin:0 0 14px;color:var(--mute);font-size:15px}
+
+/* controller */
+#ctl{position:fixed;inset:0;z-index:10;background:#0b0b0d;color:#f5f5f7;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#ctl *{touch-action:none;-webkit-user-select:none;user-select:none}
+body.lock{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
+#stage{position:absolute;top:0;left:0;width:100vw;height:100vh;height:100dvh}
+@media(orientation:portrait){#stage{width:100vh;width:100dvh;height:100vw;transform:rotate(90deg) translateY(-100%);transform-origin:top left}}
+.top{position:absolute;top:14px;left:0;right:0;text-align:center}
+.top b{font-size:17px;font-weight:600}
+.top div{font-size:13px;color:#98989f;margin-top:2px}
+#cexit{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);border:0;border-radius:20px;background:#2a2a2f;color:#f5f5f7;padding:10px 22px;font-size:14px;cursor:pointer}
+#dpad{position:absolute;left:6%;top:50%;width:min(44vh,34vw);aspect-ratio:1;transform:translateY(-50%);touch-action:none}
+@media(orientation:portrait){#dpad{width:min(44vw,34vh)}}
+.cross{position:absolute;inset:0}
+.cross::before,.cross::after{content:"";position:absolute;background:#2a2a2f;border-radius:18%}
+.cross::before{left:33%;right:33%;top:0;bottom:0}
+.cross::after{top:33%;bottom:33%;left:0;right:0}
+.arr{position:absolute;width:33%;height:33%;display:flex;align-items:center;justify-content:center;color:#6e6e73;font-size:20px}
+.arr.on{color:#fff}
+.ab{position:absolute;right:6%;top:50%;width:min(52vh,40vw);aspect-ratio:1.5;transform:translateY(-50%)}
+@media(orientation:portrait){.ab{width:min(52vw,40vh)}}
+.bt{position:absolute;width:44%;aspect-ratio:1;border-radius:50%;border:0;background:#2a2a2f;color:#f5f5f7;font-size:22px;font-weight:600;touch-action:none;box-shadow:0 4px 0 #17171a}
+.bt.on{transform:translateY(3px);box-shadow:0 1px 0 #17171a;background:var(--acc)}
+#bB{left:0;bottom:0}#bA{right:0;top:0}
+</style>
+</head>
+<body>
+<main>
+  <section id="setup" hidden>
+    <header><div><h1>Handheld</h1><div class="pill">Not connected</div></div></header>
+    <div class="card">
+      <p>Paste your private board link once. It stays in this browser on this phone and is only sent to the board's data store.</p>
+      <input id="link" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#card=…" aria-label="Board link">
+      <button class="big" id="save">Connect</button>
+    </div>
+    <p class="hint">If you've added this app to your Home Screen, paste the link inside the Home Screen app. iPhone keeps its storage separate from Safari.</p>
+  </section>
+
+  <section id="home" hidden>
+    <header>
+      <div><h1>Handheld</h1><div class="pill"><span class="dot" id="dot"></span><span id="state">Checking…</span></div></div>
+      <button class="icon" id="gear" aria-label="Settings">⚙︎</button>
+    </header>
+    <div class="grid" id="games">
+      <button class="tile" data-game="menu"><span class="e">🎮</span><b>Remote</b></button>
+      <button class="tile" data-game="snake"><span class="e">🐍</span><b>Snake</b></button>
+      <button class="tile" data-game="pong"><span class="e">🏓</span><b>Pong</b></button>
+      <button class="tile" data-game="invaders"><span class="e">👾</span><b>Invaders</b></button>
+      <button class="tile" data-game="breakout"><span class="e">🧱</span><b>Breakout</b></button>
+      <button class="tile" data-game="tetris"><span class="e">🧩</span><b>Tetris</b></button>
+      <button class="tile" data-game="asteroids"><span class="e">☄️</span><b>Asteroids</b></button>
+      <button class="tile" data-game="globe"><span class="e">🌍</span><b>Globe</b></button>
+    </div>
+    <p class="hint">Pick a game and your phone becomes the controller. There's a short delay, so slower games feel best.</p>
+  </section>
+
+  <section id="settings" hidden>
+    <button class="back" id="sback">‹ Back</button>
+    <h1>Settings</h1>
+    <h2>Controls</h2>
+    <div class="list">
+      <button class="row" id="flipx" aria-pressed="false"><span>Flip left / right</span><span class="sw"></span></button>
+      <button class="row" id="flipy" aria-pressed="false"><span>Flip up / down</span><span class="sw"></span></button>
+      <button class="row" id="swapxy" aria-pressed="false"><span>Swap axes</span><span class="sw"></span></button>
+      <button class="row" id="sound" aria-pressed="true"><span>Sound</span><span class="sw"></span></button>
+      <button class="row" id="stick" aria-pressed="true"><span>Physical joystick</span><span class="sw"></span></button>
+    </div>
+    <h2>Handheld</h2>
+    <div class="list">
+      <div class="row"><span>Status</span><span id="st">–</span></div>
+      <div class="row"><span>Program</span><span id="pv">–</span></div>
+      <div class="row"><span>Running for</span><span id="up">–</span></div>
+      <div class="row"><span>Wi-Fi signal</span><span id="rssi">–</span></div>
+      <div class="row"><span>Chip temperature</span><span id="temp">–</span></div>
+      <div class="row"><span>Globe storms</span><span id="stt">–</span></div>
+    </div>
+    <button class="big" id="storms">Update globe storms</button>
+    <h2>Board link</h2>
+    <div class="list"><div class="row"><span>Saved on this phone</span><span id="lk">–</span></div></div>
+    <button class="big quiet" id="forget">Forget board link</button>
+  </section>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <footer>Handheld · personal build</footer>
+</main>
+
+<div id="ctl" hidden>
+  <div id="stage">
+    <div class="top"><b id="cname">Game</b><div id="cinfo">&nbsp;</div></div>
+    <div id="dpad" aria-label="Direction pad">
+      <div class="cross"></div>
+      <div class="arr" style="left:33%;top:0" data-a="u">▲</div>
+      <div class="arr" style="left:33%;bottom:0" data-a="d">▼</div>
+      <div class="arr" style="left:0;top:33%" data-a="l">◀</div>
+      <div class="arr" style="right:0;top:33%" data-a="r">▶</div>
+    </div>
+    <div class="ab">
+      <button class="bt" id="bB" aria-label="B">B</button>
+      <button class="bt" id="bA" aria-label="A">A</button>
+    </div>
+    <button id="cexit">Menu</button>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NAMES={menu:"Remote",snake:"Snake",pong:"Pong",invaders:"Invaders",breakout:"Breakout",tetris:"Tetris",asteroids:"Asteroids",globe:"Globe"};
+const ST={menu:"Choosing a game",starting:"Starting",ready:"Press A to start",play:"Playing",pause:"Paused",over:"Game over"};
+const GAMES=["snake","pong","invaders","breakout","tetris","asteroids","globe"];
+const say=(t,cls)=>{const m=$("msg");m.textContent=t;m.className=cls||"";if(t)setTimeout(()=>{if(m.textContent===t)say("")},4000);};
+
+/* ---------- local storage (this phone only) ---------- */
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const cardId=()=>{const m=/card=([0-9a-fA-F]{16,})/.exec(LS.get("boardLink")||"");return m?m[1]:null;};
+
+/* ---------- Statevec ---------- */
+class BoardError extends Error{constructor(msg,status){super(msg);this.status=status;}}
+let card=null;
+async function loadCard(){
+  const id=cardId();
+  if(!id)throw new BoardError("Add your board link first.",0);
+  if(card&&card._id===id)return card;
+  let r;
+  try{r=await fetch("https://statevec.com/v/"+id,{cache:"no-store"});}catch(e){throw new BoardError("Couldn't reach the handheld's data store.",-1);}
+  if(r.status===404)throw new BoardError("That board link wasn't recognised.",404);
+  if(!r.ok)throw new BoardError("Couldn't load the board's details.",r.status);
+  const j=await r.json();
+  if(!j||!j.val||!j.val.base)throw new BoardError("That board link wasn't recognised.",404);
+  card=Object.assign({_id:id},j.val);
+  return card;
+}
+async function sv(method,path,body){
+  const c=await loadCard();
+  let r;
+  try{r=await fetch(c.base+path,{method,cache:"no-store",headers:{"content-type":"application/json","x-statevec-key":c.api_key},body:body?JSON.stringify(body):undefined});}
+  catch(e){throw new BoardError("Couldn't reach the handheld. Try again.",-1);}
+  if(r.status===429)throw new BoardError("Busy right now. Wait a minute and try again.",429);
+  if(!r.ok)throw new BoardError("Couldn't reach the handheld. Try again.",r.status);
+  return r.json();
+}
+/* Commands: read seq, send seq+1. Rapid inputs reuse the last seq for up to 2 minutes, as before. */
+const seq={n:0,at:0};
+async function push(val,fast){
+  const c=await loadCard();
+  if(fast&&seq.n&&Date.now()-seq.at<120000){seq.n+=1;}
+  else{const cur=await sv("GET","/v/"+c.command.read);seq.n=(+((cur&&cur.val)||{}).seq||0)+1;}
+  seq.at=Date.now();
+  val.seq=seq.n;
+  await sv("PUT","/v",{key:c.command.key,val});
+  snap.at=0;
+}
+
+/* ---------- clocks: UTC now plus whole-hour offsets for Sydney and London ---------- */
+function offH(tz){
+  const d=new Date();
+  const p=new Intl.DateTimeFormat("en-GB",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(d);
+  const g=t=>+p.find(x=>x.type===t).value;
+  return Math.round((Date.UTC(g("year"),g("month")-1,g("day"),g("hour"),g("minute"),g("second"))-d.getTime())/3600000);
+}
+const clockVals=()=>({ut:Math.floor(Date.now()/1000),sy:offH("Australia/Sydney"),ld:offH("Europe/London")});
+
+/* ---------- storms: NASA GIBS IMERG precipitation rate, 96x48 global PNG, packed 2 bits per cell ---------- */
+const GIBS="https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=IMERG_Precipitation_Rate&STYLES=&SRS=EPSG:4326&BBOX=-180,-90,180,90&WIDTH=96&HEIGHT=48&FORMAT=image/png&TRANSPARENT=TRUE&TIME=";
+async function stormAt(t){
+  let r;
+  try{r=await fetch(GIBS+t.toISOString().slice(0,19)+"Z");}catch(e){return null;}
+  if(!r.ok||!(r.headers.get("content-type")||"").startsWith("image"))return null;
+  const bmp=await createImageBitmap(await r.blob());
+  const cv=document.createElement("canvas");cv.width=96;cv.height=48;
+  const x=cv.getContext("2d",{willReadFrequently:true});x.drawImage(bmp,0,0,96,48);
+  const d=x.getImageData(0,0,96,48).data,out=new Uint8Array(96*48/4);
+  let n=0;
+  for(let i=0;i<96*48;i++){
+    const R=d[i*4],G=d[i*4+1],B=d[i*4+2],A=d[i*4+3];
+    if(A<40)continue;
+    const lv=(R>200&&G<110&&B<150)?3:((R>170&&B<150)?2:1);
+    out[i>>2]|=lv<<((i&3)*2);n++;
+  }
+  if(n<=100)return null;
+  let s="";for(const b of out)s+=String.fromCharCode(b);
+  return {pr:btoa(s),prt:t.toISOString().slice(11,16)+"Z",at:Date.now()};
+}
+let stormJob=null;
+function fetchStorms(){
+  if(stormJob)return stormJob;
+  stormJob=(async()=>{
+    const now=new Date();now.setUTCMinutes(0,0,0);
+    for(let k=2;k<60;k+=6){
+      const tries=[];for(let j=k;j<Math.min(k+6,60);j++)tries.push(stormAt(new Date(now-j*3600e3)));
+      const got=(await Promise.all(tries)).find(Boolean);
+      if(got){LS.set("storms",JSON.stringify(got));return got;}
+    }
+    throw new BoardError("Storm data unavailable right now.",502);
+  })().finally(()=>{stormJob=null;});
+  return stormJob;
+}
+const cachedStorms=()=>{try{return JSON.parse(LS.get("storms")||"null");}catch(e){return null;}};
+const STALE=25*60000;
+async function sendStorms(){
+  const s=await fetchStorms();
+  await push({pr:s.pr,prt:s.prt,...clockVals()});
+  LS.set("stormsSent",String(Date.now()));
+  showStorms();
+  return s;
+}
+function showStorms(){const s=cachedStorms();$("stt").textContent=s?("Rain at "+s.prt):"Not fetched yet";}
+
+/* ---------- what the app asks the board to do (same rules as the old server) ---------- */
+async function control(data){
+  if("hold" in data||["u","d","l","r","p","b"].includes(data.input)){
+    const v={};
+    if(["u","d","l","r","p","b"].includes(data.input)){v.in=data.input;v.n=Math.max(1,Math.min(8,+data.n||1));}
+    if("hold" in data)v.hd=["u","d","l","r"].includes(data.hold)?data.hold:"";
+    return push(v,true);
+  }
+  const game=GAMES.includes(data.game)?data.game:"snake";
+  const val={};
+  if(data.menu)val.menu=1;
+  else if("on" in data){if(data.on)val[game]=1;else for(const g of GAMES)val[g]=0;}
+  else val.cfg=1;
+  for(const k of ["fx","fy","sw","sd","js"])if(k in data)val[k]=data[k]?1:0;
+  if(val[game]){val.cfg=val.cfg||1;Object.assign(val,clockVals());}
+  if(val.globe){
+    const s=cachedStorms();
+    if(s&&Date.now()-s.at<3*3600e3){val.pr=s.pr;val.prt=s.prt;}
+  }
+  await push(val);
+  if(val.globe&&(!val.pr||Date.now()-(+LS.get("stormsSent")||0)>STALE)){
+    /* Fetch fresh rain in the background, then send it once the board has had time to open Globe. */
+    fetchStorms().then(()=>new Promise(r=>setTimeout(r,4000))).then(()=>{if(curGame==="globe")return sendStorms();}).catch(()=>{});
+  }else if(val.globe)LS.set("stormsSent",String(Date.now()));
+}
+const cmd=async b=>{try{await control(b);}catch(e){say(e.message||"Couldn't reach the handheld.","err");}};
+
+/* ---------- views ---------- */
+function show(view){for(const v of ["setup","home","settings"])$(v).hidden=v!==view;}
+$("save").onclick=async()=>{
+  const v=$("link").value.trim();
+  if(!/card=[0-9a-fA-F]{16,}/.test(v)){say("That doesn't look like a board link. It should contain #card=…","err");return;}
+  LS.set("boardLink",v);card=null;seq.n=0;
+  try{await loadCard();$("link").value="";show("home");refresh(true);say("Connected.");}
+  catch(e){LS.del("boardLink");card=null;say(e.message,"err");}
+};
+$("forget").onclick=()=>{LS.del("boardLink");LS.del("storms");LS.del("stormsSent");card=null;seq.n=0;show("setup");say("Board link removed from this phone.");};
+
+/* ---------- settings ---------- */
+const opts={fx:0,fy:0,sw:0,sd:1,js:1};
+const optBtn={fx:"flipx",fy:"flipy",sw:"swapxy",sd:"sound",js:"stick"};
+let optAt=0;
+function syncOpts(){for(const k in optBtn)$(optBtn[k]).setAttribute("aria-pressed",String(!!opts[k]));}
+for(const k in optBtn)$(optBtn[k]).onclick=()=>{opts[k]=opts[k]?0:1;optAt=Date.now();syncOpts();cmd({[k]:opts[k]});};
+syncOpts();
+$("gear").onclick=()=>{show("settings");$("lk").textContent=cardId()?"…"+cardId().slice(-6):"–";showStorms();refresh(true);};
+$("sback").onclick=()=>show("home");
+$("storms").onclick=async()=>{say("Fetching rain data…");try{const s=await sendStorms();say("Storm data from "+s.prt+" sent to the globe.");}catch(e){say(e.message,"err");}};
+
+/* ---------- status (polled gently: the store rate-limits) ---------- */
+const snap={at:0,data:null};
+function dur(s){s=Math.round(s||0);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+"d "+h+"h":h?h+"h "+m+"m":m+"m";}
+function gameState(rows){
+  const last=rows.length?rows[rows.length-1]:{};
+  const game=GAMES.concat("menu").includes(last.act)?last.act:"";
+  let set={};for(let i=rows.length-1;i>=0;i--)if("fx" in rows[i]){for(const k of ["fx","fy","sw","sd","js"])if(k in rows[i])set[k]=rows[i][k];break;}
+  return {set,game,st:game?last.st:"",sc:last.sc||0,hi:game==="pong"?(last.op||0):(last.hi||0)};
+}
+let busy=false;
+async function refresh(full){
+  if(document.hidden||busy||!cardId())return;
+  busy=true;
+  try{
+    const c=await loadCard();
+    const fd=await sv("GET","/v/"+c.feed);
+    const rows=fd.val||[];
+    const t=fd.ts,now=fd.now||Date.now()/1000;
+    const age=t?now-(t>1e12?t/1000:t):9999,online=age<90;
+    $("dot").className="dot"+(online?" ok":"");
+    $("state").textContent=online?"Online":"Offline";
+    $("st").textContent=online?"Online":"Offline";
+    const lt=rows.length?rows[rows.length-1].temp:null;
+    $("temp").textContent=lt!=null?(Math.round(lt*10)/10)+" °C":"–";
+    const g=gameState(rows);
+    if(Date.now()-optAt>6000){for(const k in opts)if(k in g.set)opts[k]=g.set[k]?1:0;syncOpts();}
+    if(!$("ctl").hidden)$("cinfo").textContent=g.game&&g.game!=="menu"?(ST[g.st]||"")+(g.st==="play"||g.st==="over"?(" · "+g.sc):""):" ";
+    if(full||!$("settings").hidden){
+      const st=await sv("GET","/v/"+c.status),v=st.val||{};
+      $("up").textContent=v.up!=null?dur(v.up):"–";
+      $("rssi").textContent=v.rssi!=null?v.rssi+" dBm":"–";
+      $("pv").textContent=v.state?(v.state[0].toUpperCase()+v.state.slice(1)+(v.v>1e12?", pushed "+new Date(v.v).toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"")):"–";
+    }
+  }catch(e){
+    $("state").textContent=e.status===429?"Busy":"Unavailable";$("dot").className="dot";
+    if(e.status===404){LS.del("boardLink");card=null;show("setup");say(e.message,"err");}
+  }finally{busy=false;}
+}
+setInterval(()=>refresh(false),12000);
+setInterval(()=>{if(!$("ctl").hidden)refresh(false);},2500);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(true);});
+
+/* ---------- controller ---------- */
+let curGame="menu";
+async function openCtl(g){
+  curGame=g;$("cname").textContent=NAMES[g];$("cinfo").textContent=" ";
+  $("ctl").hidden=false;document.body.classList.add("lock");
+  try{await document.documentElement.requestFullscreen();await screen.orientation.lock("landscape");}catch(e){}
+  if(g==="menu")cmd({menu:true});else cmd({game:g,on:true});
+}
+function closeCtl(){
+  $("ctl").hidden=true;document.body.classList.remove("lock");stopHold();curGame="menu";
+  try{if(document.fullscreenElement)document.exitFullscreen();screen.orientation.unlock();}catch(e){}
+}
+document.querySelectorAll("[data-game]").forEach(b=>b.onclick=()=>openCtl(b.dataset.game));
+$("cexit").addEventListener("pointerup",e=>{e.preventDefault();cmd({menu:true});closeCtl();});
+
+let inflight=false,queued=null;
+async function send(b){
+  if(inflight){queued=b;return;}
+  inflight=true;
+  try{await control(b);}catch(e){}
+  inflight=false;
+  if(queued){const q=queued;queued=null;send(q);}
+}
+let held="",hbT=null;
+function setDir(d){
+  if(d===held)return;
+  held=d;
+  document.querySelectorAll(".arr").forEach(a=>a.classList.toggle("on",a.dataset.a===d));
+  if(d){if(navigator.vibrate)navigator.vibrate(8);send({input:d,n:1,hold:d});}
+  else send({hold:""});
+  clearInterval(hbT);
+  if(d)hbT=setInterval(()=>send({hold:d}),1500);
+}
+function stopHold(){clearInterval(hbT);if(held){held="";send({hold:""});}document.querySelectorAll(".arr").forEach(a=>a.classList.remove("on"));}
+function dirAt(ev){
+  const r=$("dpad").getBoundingClientRect();
+  let dx=ev.clientX-(r.left+r.width/2),dy=ev.clientY-(r.top+r.height/2);
+  if(innerHeight>innerWidth){const t=dx;dx=dy;dy=-t;}
+  if(Math.hypot(dx,dy)<Math.max(r.width,r.height)*.14)return"";
+  return Math.abs(dx)>Math.abs(dy)?(dx>0?"r":"l"):(dy>0?"d":"u");
+}
+const pad=$("dpad");
+pad.addEventListener("pointerdown",e=>{pad.setPointerCapture(e.pointerId);setDir(dirAt(e));});
+pad.addEventListener("pointermove",e=>{if(e.buttons||e.pressure>0)setDir(dirAt(e));});
+["pointerup","pointercancel"].forEach(t=>pad.addEventListener(t,()=>setDir("")));
+for(const id of ["bA","bB"]){
+  const b=$(id);
+  b.addEventListener("pointerdown",e=>{e.preventDefault();b.classList.add("on");if(navigator.vibrate)navigator.vibrate(12);send({input:id==="bB"?"b":"p",n:1});});
+  ["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,()=>b.classList.remove("on")));
+}
+["touchstart","touchmove","touchend"].forEach(t=>$("ctl").addEventListener(t,e=>{e.preventDefault();},{passive:false}));
+["gesturestart","gesturechange","gestureend","dblclick"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<350)e.preventDefault();lastTouch=n;},{passive:false});
+document.addEventListener("contextmenu",e=>{if(!$("ctl").hidden)e.preventDefault();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopHold();});
+
+/* ---------- start ---------- */
+if(cardId()){show("home");refresh(true);const s=cachedStorms();if(!s||Date.now()-s.at>STALE)fetchStorms().catch(()=>{});}
+else show("setup");
+}
+</script>
+</body>
+</html>
