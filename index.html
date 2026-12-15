@@ -292,7 +292,7 @@ $("save").onclick=async()=>{
   const v=$("link").value.trim();
   if(!/card=[0-9a-fA-F]{16,}/.test(v)){say("That doesn't look like a board link. It should contain #card=…","err");return;}
   LS.set("boardLink",v);card=null;seq.n=0;
-  try{await loadCard();$("link").value="";show("home");refresh(true);say("Connected.");}
+  try{await loadCard();$("link").value="";show("home");refresh(true);say("Connected.");if(wanted){openCtl(wanted);wanted="";}}
   catch(e){LS.del("boardLink");card=null;say(e.message,"err");}
 };
 $("forget").onclick=()=>{LS.del("boardLink");LS.del("storms");LS.del("stormsSent");card=null;seq.n=0;show("setup");say("Board link removed from this phone.");};
@@ -407,7 +407,11 @@ document.addEventListener("contextmenu",e=>{if(!$("ctl").hidden)e.preventDefault
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopHold();});
 
 /* ---------- start ---------- */
-if(cardId()){show("home");refresh(true);const s=cachedStorms();if(!s||Date.now()-s.at>STALE)fetchStorms().catch(()=>{});}
+/* The widget's keys open this page as …/handheld/#snake: go straight into that game's controller. */
+let wanted=(location.hash||"").slice(1);
+if(!NAMES[wanted])wanted="";
+if(wanted){try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
+if(cardId()){show("home");refresh(true);if(wanted){openCtl(wanted);wanted="";}const s=cachedStorms();if(!s||Date.now()-s.at>STALE)fetchStorms().catch(()=>{});}
 else show("setup");
 }
 </script>

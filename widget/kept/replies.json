@@ -1,0 +1,5 @@
+{
+  "https://statevec.com/v/c387c0c8feb95356cf3fa37216be3f54fad4ccd78a0371ed22ce7d84f67d95af": {"val": {"base": "https://statevec.com", "api_key": "sample", "board": "hp3", "feed": "feedR", "status": "statR", "code": {"read": "codeR"}, "view": true}},
+  "https://statevec.com/v/feedR": {"val": [{"up": 7100, "boot": "b1", "ack": 3, "act": "menu", "st": "menu", "temp": 41.0, "rssi": -60}, {"up": 7120, "boot": "b1", "ack": 3, "act": "snake", "st": "ready", "temp": 41.6, "rssi": -59, "sc": 0, "hi": 0}, {"up": 7140, "boot": "b1", "ack": 4, "act": "snake", "st": "play", "temp": 42.3, "rssi": -58, "sc": 4, "hi": 4}, {"up": 7160, "boot": "b1", "ack": 4, "act": "snake", "st": "play", "temp": 42.8, "rssi": -58, "sc": 9, "hi": 9}, {"up": 7180, "boot": "b1", "ack": 4, "act": "snake", "st": "play", "temp": 43.1, "rssi": -59, "sc": 12, "hi": 12}], "ts": 4102444800000, "now": 4102444800000},
+  "https://statevec.com/v/statR": {"val": {"state": "running", "v": 1795384022814, "up": 7300, "rssi": -58, "ack": 4, "boot": "b1", "led": {"held": true, "mode": "on", "rgb": [0, 40, 0]}}, "ts": 4102444800000}
+}
