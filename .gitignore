@@ -10,3 +10,7 @@ widget/review.json
 widget/start.js
 widget/look.json
 widget/.check*
+widget/kept/
+widget/.rounds.json
+widget/index.html
+widget/preview.json
