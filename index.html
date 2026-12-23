@@ -33,6 +33,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .tile:active{transform:scale(.97)}
 .tile span.e{font-size:30px;line-height:1}
 .tile b{font-size:17px;font-weight:600}
+.tile small{display:block;font-size:13px;font-weight:600;color:var(--acc);margin-top:2px;min-height:18px}
+.tile[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc)}
+.tile.ctlt{background:var(--acc);color:#fff}.tile.ctlt small{color:rgba(255,255,255,.85)}
+.now{display:flex;align-items:center;gap:14px;margin-bottom:12px;padding:16px 16px 16px 18px}
+.now .e{font-size:34px;line-height:1;flex:none;width:40px;text-align:center}
+.now .tx{flex:1;min-width:0}
+.now .cap{font-size:13px;color:var(--mute)}
+.now b{display:block;font-size:22px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini{flex:none;border:0;border-radius:12px;background:var(--btn);color:var(--fg);font-weight:600;font-size:15px;padding:0 14px;min-height:44px;cursor:pointer}
 h2{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:28px 4px 10px}
 .list{background:var(--card);border-radius:18px;overflow:hidden}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-top:1px solid var(--line);min-height:50px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
@@ -62,7 +71,8 @@ body.lock{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
 .top{position:absolute;top:14px;left:0;right:0;text-align:center}
 .top b{font-size:17px;font-weight:600}
 .top div{font-size:13px;color:#98989f;margin-top:2px}
-#cexit{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);border:0;border-radius:20px;background:#2a2a2f;color:#f5f5f7;padding:10px 22px;font-size:14px;cursor:pointer}
+.cbar{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:center;gap:10px}
+.cbar button{border:0;border-radius:20px;background:#2a2a2f;color:#f5f5f7;padding:10px 22px;font-size:14px;cursor:pointer;min-height:40px}
 #dpad{position:absolute;left:6%;top:50%;width:min(44vh,34vw);aspect-ratio:1;transform:translateY(-50%);touch-action:none}
 @media(orientation:portrait){#dpad{width:min(44vw,34vh)}}
 .cross{position:absolute;inset:0}
@@ -95,17 +105,22 @@ body.lock{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
       <div><h1>Handheld</h1><div class="pill"><span class="dot" id="dot"></span><span id="state">Checking…</span></div></div>
       <button class="icon" id="gear" aria-label="Settings">⚙︎</button>
     </header>
-    <div class="grid" id="games">
-      <button class="tile" data-game="menu"><span class="e">🎮</span><b>Remote</b></button>
-      <button class="tile" data-game="snake"><span class="e">🐍</span><b>Snake</b></button>
-      <button class="tile" data-game="pong"><span class="e">🏓</span><b>Pong</b></button>
-      <button class="tile" data-game="invaders"><span class="e">👾</span><b>Invaders</b></button>
-      <button class="tile" data-game="breakout"><span class="e">🧱</span><b>Breakout</b></button>
-      <button class="tile" data-game="tetris"><span class="e">🧩</span><b>Tetris</b></button>
-      <button class="tile" data-game="asteroids"><span class="e">☄️</span><b>Asteroids</b></button>
-      <button class="tile" data-game="globe"><span class="e">🌍</span><b>Globe</b></button>
+    <div class="card now" id="now">
+      <span class="e" id="nowE" aria-hidden="true">🎮</span>
+      <div class="tx"><div class="cap">On the handheld</div><b id="nowName">Checking…</b><div class="cap" id="nowInfo">&nbsp;</div></div>
+      <button class="mini" id="toMenu">Menu</button>
     </div>
-    <p class="hint">Pick a game and your phone becomes the controller. There's a short delay, so slower games feel best.</p>
+    <div class="grid" id="games">
+      <button class="tile ctlt" id="ctlTile"><span class="e">🎮</span><b>Controller<small>Steer from your phone</small></b></button>
+      <button class="tile" data-game="snake" aria-pressed="false"><span class="e">🐍</span><b>Snake<small></small></b></button>
+      <button class="tile" data-game="pong" aria-pressed="false"><span class="e">🏓</span><b>Pong<small></small></b></button>
+      <button class="tile" data-game="invaders" aria-pressed="false"><span class="e">👾</span><b>Invaders<small></small></b></button>
+      <button class="tile" data-game="breakout" aria-pressed="false"><span class="e">🧱</span><b>Breakout<small></small></b></button>
+      <button class="tile" data-game="tetris" aria-pressed="false"><span class="e">🧩</span><b>Tetris<small></small></b></button>
+      <button class="tile" data-game="asteroids" aria-pressed="false"><span class="e">☄️</span><b>Asteroids<small></small></b></button>
+      <button class="tile" data-game="globe" aria-pressed="false"><span class="e">🌍</span><b>Globe<small></small></b></button>
+    </div>
+    <p class="hint">Tap a game to start it on the handheld. Open the controller when you want to steer from your phone. There's a short delay, so slower games feel best.</p>
   </section>
 
   <section id="settings" hidden>
@@ -151,16 +166,17 @@ body.lock{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
       <button class="bt" id="bB" aria-label="B">B</button>
       <button class="bt" id="bA" aria-label="A">A</button>
     </div>
-    <button id="cexit">Menu</button>
+    <div class="cbar"><button id="cmenu">Menu</button><button id="cexit">Close</button></div>
   </div>
 </div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const NAMES={menu:"Remote",snake:"Snake",pong:"Pong",invaders:"Invaders",breakout:"Breakout",tetris:"Tetris",asteroids:"Asteroids",globe:"Globe"};
+const NAMES={menu:"Menu",snake:"Snake",pong:"Pong",invaders:"Invaders",breakout:"Breakout",tetris:"Tetris",asteroids:"Asteroids",globe:"Globe"};
 const ST={menu:"Choosing a game",starting:"Starting",ready:"Press A to start",play:"Playing",pause:"Paused",over:"Game over"};
 const GAMES=["snake","pong","invaders","breakout","tetris","asteroids","globe"];
+const EMOJI={menu:"🎮",snake:"🐍",pong:"🏓",invaders:"👾",breakout:"🧱",tetris:"🧩",asteroids:"☄️",globe:"🌍"};
 const say=(t,cls)=>{const m=$("msg");m.textContent=t;m.className=cls||"";if(t)setTimeout(()=>{if(m.textContent===t)say("")},4000);};
 
 /* ---------- local storage (this phone only) ---------- */
@@ -176,10 +192,10 @@ async function loadCard(){
   if(card&&card._id===id)return card;
   let r;
   try{r=await fetch("https://statevec.com/v/"+id,{cache:"no-store"});}catch(e){throw new BoardError("Couldn't reach the handheld's data store.",-1);}
-  if(r.status===404)throw new BoardError("That board link wasn't recognised.",404);
+  if(r.status===404){const e=new BoardError("That board link wasn't recognised.",404);e.card=true;throw e;}
   if(!r.ok)throw new BoardError("Couldn't load the board's details.",r.status);
   const j=await r.json();
-  if(!j||!j.val||!j.val.base)throw new BoardError("That board link wasn't recognised.",404);
+  if(!j||!j.val||!j.val.base){const e=new BoardError("That board link wasn't recognised.",404);e.card=true;throw e;}
   card=Object.assign({_id:id},j.val);
   return card;
 }
@@ -292,7 +308,7 @@ $("save").onclick=async()=>{
   const v=$("link").value.trim();
   if(!/card=[0-9a-fA-F]{16,}/.test(v)){say("That doesn't look like a board link. It should contain #card=…","err");return;}
   LS.set("boardLink",v);card=null;seq.n=0;
-  try{await loadCard();$("link").value="";show("home");refresh(true);say("Connected.");if(wanted){openCtl(wanted);wanted="";}}
+  try{await loadCard();$("link").value="";show("home");paintNow();refresh(true);say("Connected.");if(wanted){select(wanted);wanted="";}}
   catch(e){LS.del("boardLink");card=null;say(e.message,"err");}
 };
 $("forget").onclick=()=>{LS.del("boardLink");LS.del("storms");LS.del("stormsSent");card=null;seq.n=0;show("setup");say("Board link removed from this phone.");};
@@ -323,7 +339,8 @@ async function refresh(full){
   busy=true;
   try{
     const c=await loadCard();
-    const fd=await sv("GET","/v/"+c.feed);
+    /* 404: the store has no readings, which happens some time after the board goes off */
+    const fd=await sv("GET","/v/"+c.feed).catch(e=>{if(e.status===404)return {val:[],ts:0};throw e;});
     const rows=fd.val||[];
     const t=fd.ts,now=fd.now||Date.now()/1000;
     const age=t?now-(t>1e12?t/1000:t):9999,online=age<90;
@@ -333,37 +350,66 @@ async function refresh(full){
     const lt=rows.length?rows[rows.length-1].temp:null;
     $("temp").textContent=lt!=null?(Math.round(lt*10)/10)+" °C":"–";
     const g=gameState(rows);
+    seen={online,game:g.game,st:g.st,sc:g.sc,hi:g.hi,ts:t?(t>1e12?t:t*1000):0,pong:g.game==="pong"?rows[rows.length-1].op||0:0};
+    if(Date.now()-selAt>8000)sel=online?(g.game||"menu"):"";
+    paintNow();
     if(Date.now()-optAt>6000){for(const k in opts)if(k in g.set)opts[k]=g.set[k]?1:0;syncOpts();}
-    if(!$("ctl").hidden)$("cinfo").textContent=g.game&&g.game!=="menu"?(ST[g.st]||"")+(g.st==="play"||g.st==="over"?(" · "+g.sc):""):" ";
+    if(!$("ctl").hidden){if(Date.now()-selAt>8000&&online){curGame=g.game||"menu";$("cname").textContent=NAMES[curGame];}$("cinfo").textContent=g.game&&g.game!=="menu"?(ST[g.st]||"")+(g.st==="play"||g.st==="over"?(" · "+g.sc):""):"\u00a0";}
     if(full||!$("settings").hidden){
-      const st=await sv("GET","/v/"+c.status),v=st.val||{};
+      const st=await sv("GET","/v/"+c.status).catch(e=>{if(e.status===404)return {};throw e;}),v=st.val||{};
       $("up").textContent=v.up!=null?dur(v.up):"–";
       $("rssi").textContent=v.rssi!=null?v.rssi+" dBm":"–";
       $("pv").textContent=v.state?(v.state[0].toUpperCase()+v.state.slice(1)+(v.v>1e12?", pushed "+new Date(v.v).toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"")):"–";
     }
   }catch(e){
     $("state").textContent=e.status===429?"Busy":"Unavailable";$("dot").className="dot";
-    if(e.status===404){LS.del("boardLink");card=null;show("setup");say(e.message,"err");}
+    if(e.card){LS.del("boardLink");card=null;show("setup");say(e.message,"err");}
   }finally{busy=false;}
 }
 setInterval(()=>refresh(false),12000);
 setInterval(()=>{if(!$("ctl").hidden)refresh(false);},2500);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(true);});
 
-/* ---------- controller ---------- */
+/* ---------- what's on the handheld ---------- */
+let seen=null,sel="",selAt=0;
+function paintNow(){
+  const on=seen&&seen.online,g=sel||"";
+  document.querySelectorAll("[data-game]").forEach(b=>{const me=b.dataset.game===g;b.setAttribute("aria-pressed",String(me));b.querySelector("small").textContent=me?"On screen":"";});
+  $("nowE").textContent=EMOJI[g]||"🎮";
+  if(!seen){$("nowName").textContent="Checking…";$("nowInfo").textContent="\u00a0";$("toMenu").hidden=true;return;}
+  if(!on&&!(Date.now()-selAt<8000)){
+    $("nowName").textContent="Offline";
+    $("nowInfo").textContent=seen.ts?"Last seen "+new Date(seen.ts).toLocaleString("en-GB",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Switch the handheld on";
+    $("toMenu").hidden=true;return;
+  }
+  $("nowName").textContent=NAMES[g]||"Menu";
+  const live=seen.game===g&&g!=="menu";
+  const score=g==="pong"?"You "+seen.sc+" : "+seen.pong:"Score "+seen.sc;
+  $("nowInfo").textContent=g==="menu"||!g?"Choosing a game":!live?"Starting…":seen.st==="play"?"Playing · "+score:seen.st==="over"?"Game over · "+score:seen.st==="ready"?"Ready, press A to start":(ST[seen.st]||"\u00a0");
+  $("toMenu").hidden=g==="menu"||!g;
+}
+async function select(g){
+  sel=g;selAt=Date.now();paintNow();
+  if(g==="menu")await cmd({menu:true});else await cmd({game:g,on:true});
+}
+document.querySelectorAll("[data-game]").forEach(b=>b.onclick=()=>select(b.dataset.game));
+$("toMenu").onclick=()=>select("menu");
+
+/* ---------- controller: opens on whatever is on screen, sends nothing by itself ---------- */
 let curGame="menu";
-async function openCtl(g){
-  curGame=g;$("cname").textContent=NAMES[g];$("cinfo").textContent=" ";
+async function openCtl(){
+  curGame=sel||"menu";$("cname").textContent=NAMES[curGame];$("cinfo").textContent="\u00a0";
   $("ctl").hidden=false;document.body.classList.add("lock");
   try{await document.documentElement.requestFullscreen();await screen.orientation.lock("landscape");}catch(e){}
-  if(g==="menu")cmd({menu:true});else cmd({game:g,on:true});
+  refresh(false);
 }
 function closeCtl(){
   $("ctl").hidden=true;document.body.classList.remove("lock");stopHold();curGame="menu";
   try{if(document.fullscreenElement)document.exitFullscreen();screen.orientation.unlock();}catch(e){}
 }
-document.querySelectorAll("[data-game]").forEach(b=>b.onclick=()=>openCtl(b.dataset.game));
-$("cexit").addEventListener("pointerup",e=>{e.preventDefault();cmd({menu:true});closeCtl();});
+$("ctlTile").onclick=()=>openCtl();
+$("cexit").addEventListener("pointerup",e=>{e.preventDefault();closeCtl();paintNow();});
+$("cmenu").addEventListener("pointerup",e=>{e.preventDefault();sel="menu";selAt=Date.now();curGame="menu";$("cname").textContent=NAMES.menu;cmd({menu:true});});
 
 let inflight=false,queued=null;
 async function send(b){
@@ -407,11 +453,11 @@ document.addEventListener("contextmenu",e=>{if(!$("ctl").hidden)e.preventDefault
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopHold();});
 
 /* ---------- start ---------- */
-/* The widget's keys open this page as …/handheld/#snake: go straight into that game's controller. */
+/* The widget's keys open this page as …/handheld/#snake: start that game on the handheld. */
 let wanted=(location.hash||"").slice(1);
 if(!NAMES[wanted])wanted="";
 if(wanted){try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
-if(cardId()){show("home");refresh(true);if(wanted){openCtl(wanted);wanted="";}const s=cachedStorms();if(!s||Date.now()-s.at>STALE)fetchStorms().catch(()=>{});}
+if(cardId()){show("home");paintNow();refresh(true);if(wanted){select(wanted);wanted="";}const s=cachedStorms();if(!s||Date.now()-s.at>STALE)fetchStorms().catch(()=>{});}
 else show("setup");
 }
 </script>

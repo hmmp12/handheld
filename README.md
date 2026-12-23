@@ -21,7 +21,7 @@ Claude / tools/board.py ──HTTPS──▶ Statevec (status, readings, push pr
 
 | Path | What it is |
 |---|---|
-| `index.html` | Phone app: game tiles, landscape controller, settings, board link setup |
+| `index.html` | Phone app: an "On the handheld" panel, game tiles that start a game on the board, a Controller tile that opens the landscape controller, settings, board link setup. `#snake` etc. in the address starts that game (used by the widget) |
 | `manifest.webmanifest`, `icon*.svg/png` | Home Screen name and icon |
 | `board/program.py` | Current board program |
 | `board/original.py` | mOS starter program, the clean restore point |
@@ -96,3 +96,7 @@ Not checked:
 - Storm refresh from the iPhone app (rain on the globe) not yet confirmed on the screen.
 
 Checked later, 23/11/2026: board running the migrated program and posting readings; iPhone app connects and starts games from GitHub Pages; board clock from internet time.
+
+23/12/2026, select-then-controller update.
+
+Checked in headless Chrome against a mock data store: tapping a game starts it and marks its tile On screen without opening the controller; the panel shows the game, its state and score; the Controller tile opens on the game on screen and sends nothing by itself; Close keeps the game, Menu returns the board to its menu; a `#globe` link starts Globe; the saved board link now survives the store having no readings (before, it was wiped and setup shown). Not checked on an iPhone.
