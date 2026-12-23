@@ -1814,6 +1814,47 @@ def globe(a):
  vl = vp = 0.0
  zi = 1
  ZR = (60, 85, 112, 170, 260, 400)
+ # Night side: darker ocean and land. City markers tied to the clocks.
+ C_NO, C_NL, C_ND = swap16(rgb(4, 12, 40)), swap16(rgb(28, 96, 58)), swap16(rgb(16, 60, 38))
+ CITY = []
+ for la, lo, nm in ((-33.87, 151.21, 'SYD'), (51.51, -0.13, 'LON')):
+  la, lo = la * 0.0174533, lo * 0.0174533
+  CITY.append((math.cos(la) * math.sin(lo), math.sin(la), math.cos(la) * math.cos(lo), nm))
+ def sunvec():
+  # Subsolar point from the board's clock: approximate solar coordinates (US Naval Observatory),
+  # checked against PyEphem to within 0.02 degrees for 2026 to 2028.
+  if not UT:
+   return None
+  t = UT[0] + time.ticks_diff(time.ticks_ms(), UT[1]) // 1000 - 946728000
+  di = t // 86400
+  fr = (t % 86400) / 86400
+  D = di + fr
+  g = (357.529 + 0.98560028 * D) * 0.0174533
+  L = (280.459 + 0.98564736 * D + 1.915 * math.sin(g) + 0.020 * math.sin(2 * g)) * 0.0174533
+  e = (23.439 - 0.00000036 * D) * 0.0174533
+  ra = math.atan2(math.cos(e) * math.sin(L), math.cos(L))
+  dec = math.asin(math.sin(e) * math.sin(L))
+  lon = ra - (18.697374558 + (0.06570982441908 * di) % 24 + 24.06570982441908 * fr) * 0.261799
+  return (math.cos(dec) * math.sin(lon), math.sin(dec), math.cos(dec) * math.cos(lon))
+ def night(cx, cy, R, ux, uy, uz):
+  # Fill the night part of the disc: half the terminator circle plus the night half of the rim.
+  h = math.sqrt(ux * ux + uy * uy)
+  if h < 0.001:
+   if uz < 0:
+    fb.ellipse(cx, cy, R, R, C_NO, True)
+   return
+  ax, ay, nx, ny = -uy / h, ux / h, ux / h, uy / h
+  q = array.array('h')
+  for k in range(17):
+   c, s_ = math.cos(k * 0.19635), math.sin(k * 0.19635)
+   q.extend((int(R * (c * ax - s_ * uz * nx)), int(-R * (c * ay - s_ * uz * ny))))
+  for k in range(1, 16):
+   c, s_ = math.cos(k * 0.19635), math.sin(k * 0.19635)
+   q.extend((int(-R * (c * ax + s_ * nx)), int(R * (c * ay + s_ * ny))))
+  try:
+   fb.poly(cx, cy, q, C_NO, True)
+  except Exception:
+   pass
  def draw():
   R = ZR[zi]
   cx, cy = W // 2, H // 2
@@ -1821,6 +1862,11 @@ def globe(a):
   fb.fill(0)
   fb.ellipse(cx, cy, R + 2, R + 2, C_E)
   fb.ellipse(cx, cy, R, R, C_O, True)
+  sv = sunvec()
+  if sv:
+   sx_, sy_, sz_ = sv
+   z1 = sx_ * sl + sz_ * cl
+   night(cx, cy, R, sx_ * cl - sz_ * sl, sy_ * cp - z1 * sp, sy_ * sp + z1 * cp)
   d = 2 if R < 100 else 3
   h_ = 1
   for j in range(0, len(pts), 3):
@@ -1835,7 +1881,10 @@ def globe(a):
     px_ = int(cx + R * x1) - h_
     py_ = int(cy - R * y2) - h_
     if -d < px_ < W and -d < py_ < H:
-     fb.fill_rect(px_, py_, d, d, C_L if z2 > 0.45 else C_D)
+     if sv and x * sx_ + y * sy_ + z * sz_ < 0:
+      fb.fill_rect(px_, py_, d, d, C_NL if z2 > 0.45 else C_ND)
+     else:
+      fb.fill_rect(px_, py_, d, d, C_L if z2 > 0.45 else C_D)
   if SP:
    for j in range(0, len(SP), 4):
     x = SP[j]
@@ -1858,6 +1907,15 @@ def globe(a):
         fb.line(px_ + 2, py_ - 7, px_ - 2, py_ - 1, C_Y)
         fb.line(px_ - 2, py_ - 1, px_ + 2, py_ - 1, C_Y)
         fb.line(px_ + 2, py_ - 1, px_ - 1, py_ + 6, C_Y)
+  for x, y, z, nm in CITY:
+   z1 = x * sl + z * cl
+   if y * sp + z1 * cp > 0.05:
+    px_ = int(cx + R * (x * cl - z * sl))
+    py_ = int(cy - R * (y * cp - z1 * sp))
+    if -40 < px_ < W and -8 < py_ < H + 8:
+     fb.fill_rect(px_ - 3, py_ - 3, 7, 7, 0)
+     fb.fill_rect(px_ - 2, py_ - 2, 5, 5, C_X)
+     fb.text(nm, px_ + 6, py_ - 3, C_X)
   fb.hline(cx - 8, cy, 16, C_X)
   fb.vline(cx, cy - 8, 16, C_X)
   tft.blit(0, Y0, W, H, buf)

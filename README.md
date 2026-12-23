@@ -48,7 +48,9 @@ From the board program. GPIO 19, 20 and 26 to 37 are off limits on this board.
 | Rain on the globe | NASA GIBS WMS, layer `IMERG_Precipitation_Rate`, 96 × 48 global PNG | The app tries hourly snapshots from 2 to 59 hours back and uses the newest one with data |
 | Rain intensity bands | Colour thresholds on the GIBS palette, carried over from the Foundry build | **Needs verification.** These are colour cut-offs, not calibrated mm/h values |
 | Globe clocks | The board's own internet time (NTP), plus the time the app sends with each game start | Daylight-saving rules for Sydney (first Sunday in October to first Sunday in April) and London (last Sunday in March to last Sunday in October) |
-| Land outline on the globe | 96 × 48 bitmap embedded in the program, carried over from Foundry | Origin not recorded. Needs verification if it matters |
+| Land outline on the globe | 96 × 48 bitmap embedded in the program, carried over from Foundry | Origin not recorded. Needs verification if it matters. The widget uses the same map |
+| Day and night on the globe | The point under the sun, from the approximate solar coordinates of the US Naval Observatory, worked out on the board from its clock | Checked against PyEphem: within 0.02° for 2026 to 2028, also at the board's 32-bit precision |
+| Sunrise and sunset (widget, extra large) | Same sun position, sun 0.833° below the horizon | Spot-checked for 22/12/2026: Sydney 05:41 to 20:06, London 08:04 to 15:54 |
 
 ## Command format
 
@@ -100,3 +102,9 @@ Checked later, 23/11/2026: board running the migrated program and posting readin
 23/12/2026, select-then-controller update.
 
 Checked in headless Chrome against a mock data store: tapping a game starts it and marks its tile On screen without opening the controller; the panel shows the game, its state and score; the Controller tile opens on the game on screen and sends nothing by itself; Close keeps the game, Menu returns the board to its menu; a `#globe` link starts Globe; the saved board link now survives the store having no readings (before, it was wiped and setup shown). Not checked on an iPhone.
+
+23/12/2026, globe and widget update.
+
+- Board Globe: night side shaded (darker sea and land), with Sydney and London marked and labelled in yellow. Checked the shading in a stand-in renderer at 00:19, 06:00 and 12:00 UTC (night, dawn edge, day as expected), pushed and confirmed running on the board.
+- App: tiles made compact so the whole home screen fits an iPhone screen in Safari without scrolling (checked at 390 × 664).
+- Widget (`widget/`): now a globe in the handheld's look, with no outside data: dotted land, night side, both cities, live Sydney and London clocks, and in extra large today's sunrise, sunset and daylight. Passed the widget checker in all sizes. Not checked on an iPhone. Rain isn't shown in the widget, because the widget can't decode NASA's map images.
